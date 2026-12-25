@@ -1,0 +1,14 @@
+#!/bin/bash
+set -e
+mkdir -p /app/hls
+cd /app
+dl(){ [ -s "$1" ] || curl -L -o "$1" "$2"; }
+dl desenho.mp4 "https://muse.ai/files/1590592750793665/1989009028740208/v7mo661mrbbtonqt8hy7a3na/desenho.mp4"
+dl desenho2.mp4 "https://muse.ai/files/1590592750793665/1025464610148299/fk1lcex5comgsgpom598frir/desenho2.mp4"
+dl desenho3.mp4 "https://muse.ai/files/1590592750793665/1036450786203960/mffsume4olip6nmasawv0xjo/desenho3.mp4"
+dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1487274406229374/2r0k653ib0ctqj3lr6jnuuui/vinheta.mp4"
+dl logo.jpg "https://muse.ai/files/1590592750793665/1629625999201660/dn8ydmbo7at5gncxkq9trbqj/logo-giroo.jpg"
+printf "file 'desenho.mp4'\nfile 'vinheta.mp4'\nfile 'desenho2.mp4'\nfile 'vinheta.mp4'\nfile 'desenho3.mp4'\nfile 'vinheta.mp4'\n" > playlist.txt
+ffmpeg -re -stream_loop -1 -f concat -safe 0 -i playlist.txt -loop 1 -i logo.jpg -filter_complex "[0:v]scale=640:360,fps=24,setsar=1[base];[1:v]chromakey=0x00FF00:0.15:0.1,scale=120:-1[logo];[base][logo]overlay=W-w-12:12" -af aresample=44100 -c:v libx264 -preset ultrafast -b:v 600k -maxrate 600k -bufsize 1200k -c:a aac -b:a 96k -ar 44100 -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments hls/stream.m3u8 &
+cd /app/hls
+exec python3 -m http.server ${PORT:-8080}
