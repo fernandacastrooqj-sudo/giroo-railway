@@ -4,8 +4,8 @@ mkdir -p /app/hls
 cd /app
 dl(){ [ -s "$1" ] || curl -L -o "$1" "$2"; }
 dl desenho.mp4 "https://muse.ai/files/1590592750793665/1989009028740208/v7mo661mrbbtonqt8hy7a3na/desenho.mp4"
-dl desenho2.mp4 "https://muse.ai/files/1590592750793665/1025464610148299/fk1lcex5comgsgpom598frir/desenho2.mp4"
-dl desenho3.mp4 "https://muse.ai/files/1590592750793665/1036450786203960/mffsume4olip6nmasawv0xjo/desenho3.mp4"
+dl desenho2.mp4 "https://muse.ai/files/1590592750793665/1521142166614758/1mv6d4ad5puz8owscwfud1ox/e6f76d06e6a42c1df490842e630c006ad832e46695592a1c876a681db53550b5.mp4"
+dl desenho3.mp4 "https://muse.ai/files/1590592750793665/1022279923830368/vsfz9f3cg9bpkty48vbkp24a/fa07e1d59f714a8e857528067d9e6fcc8af8e775444271aa0aa5f971e0b5e790.mp4"
 dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1487274406229374/2r0k653ib0ctqj3lr6jnuuui/vinheta.mp4"
 dl logo.jpg "https://muse.ai/files/1590592750793665/1629625999201660/dn8ydmbo7at5gncxkq9trbqj/logo-giroo.jpg"
 printf "file 'desenho.mp4'\nfile 'vinheta.mp4'\nfile 'desenho2.mp4'\nfile 'vinheta.mp4'\nfile 'desenho3.mp4'\nfile 'vinheta.mp4'\n" > playlist.txt
