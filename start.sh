@@ -13,3 +13,4 @@ ffmpeg -re -stream_loop -1 -f concat -safe 0 -i playlist.txt -loop 1 -i logo.jpg
 printf '#EXTM3U\n#EXTINF:-1,Giroo\nhttps://giroo-railway-production.up.railway.app/stream.m3u8\n' > hls/lista.m3u
 cd /app/hls
 exec python3 -m http.server ${PORT:-8080}
+
