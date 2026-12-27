@@ -3,9 +3,9 @@ set -e
 mkdir -p /app/hls /data
 cd /app
 dl(){
-  if [ ! -s "/data/$1" ]; then
-    curl -fL --retry 3 -o "/data/$1.tmp" "$2"
-    mv "/data/$1.tmp" "/data/$1"
+  if [ ! -s "/app/$1" ]; then
+    curl -fL --retry 3 -o "/app/$1.tmp" "$2"
+    mv "/app/$1.tmp" "/app/$1"
   fi
 }
 dl desenho.mp4 "https://muse.ai/files/1590592750793665/1225168293272291/a7vxh4g90tu9go91py2anc3v/desenho.mp4"
@@ -17,8 +17,8 @@ dl desenho6a.mp4 "https://muse.ai/files/1590592750793665/1722230892963333/buv7et
 dl desenho6b.mp4 "https://muse.ai/files/1590592750793665/1196578832947464/18d6sv7m5c0xuu0dlzzhuqkd/desenho6b.mp4"
 dl desenho7.mp4 "https://muse.ai/files/1590592750793665/2077231646986744/hehb6gtlzwjzri3rfw7eyxgy/desenho7.mp4"
 dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1941044657063561/fiqfhv1r83p52vmu6c9rp774/vinheta.mp4"
-printf "file '/data/desenho.mp4'\nfile '/data/vinheta.mp4'\nfile '/data/desenho2.mp4'\nfile '/data/vinheta.mp4'\nfile '/data/desenho3.mp4'\nfile '/data/vinheta.mp4'\nfile '/data/desenho4.mp4'\nfile '/data/vinheta.mp4'\nfile '/data/desenho5.mp4'\nfile '/data/vinheta.mp4'\nfile '/data/desenho6a.mp4'\nfile '/data/desenho6b.mp4'\nfile '/data/vinheta.mp4'\nfile '/data/desenho7.mp4'\nfile '/data/vinheta.mp4'\n" > /data/playlist.txt
-ffmpeg -re -stream_loop -1 -f concat -safe 0 -i /data/playlist.txt -c copy -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments -hls_segment_filename /app/hls/stream%d.ts /app/hls/stream.m3u8 &
+printf "file '/app/desenho.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho2.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho3.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho4.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho5.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho6a.mp4'\nfile '/app/desenho6b.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho7.mp4'\nfile '/app/vinheta.mp4'\n" > /app/playlist.txt
+ffmpeg -re -stream_loop -1 -f concat -safe 0 -i /app/playlist.txt -c copy -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments -hls_segment_filename /app/hls/stream%d.ts /app/hls/stream.m3u8 &
 printf '#EXTM3U\n#EXTINF:-1,Giroo\nhttps://giroo-railway-production.up.railway.app/stream.m3u8\n' > /app/hls/lista.m3u
 cd /app/hls
 exec python3 -m http.server ${PORT:-8080}
