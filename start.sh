@@ -16,11 +16,12 @@ dl desenho5.mp4 "https://muse.ai/files/1590592750793665/2493873771380164/p7gdhn4
 dl desenho6a.mp4 "https://muse.ai/files/1590592750793665/1722230892963333/buv7eteysndqm600r8yiz30r/desenho6a.mp4"
 dl desenho6b.mp4 "https://muse.ai/files/1590592750793665/1196578832947464/18d6sv7m5c0xuu0dlzzhuqkd/desenho6b.mp4"
 dl desenho7.mp4 "https://muse.ai/files/1590592750793665/2077231646986744/hehb6gtlzwjzri3rfw7eyxgy/desenho7.mp4"
+dl blackclover52.mp4 "https://muse.ai/files/1590592750793665/2255320375384813/cg3ma8qdnh90ayof9oflaqi4/blackclover52.mp4"
 dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1941044657063561/fiqfhv1r83p52vmu6c9rp774/vinheta.mp4"
-printf "file '/app/desenho2.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho3.mp4'\nfile '/app/vinheta.mp4'\n" > /app/playlist.txt
+printf "file '/app/desenho2.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho3.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/blackclover52.mp4'\nfile '/app/vinheta.mp4'\n" > /app/playlist.txt
 python3 - <<'PYEOF'
 import datetime
-grade=[("Shingetsutan Tsukihime - Episodio 2",1462),("Shingetsutan Tsukihime - Episodio 3",1453)]
+grade=[("Shingetsutan Tsukihime - Episodio 2",1462),("Shingetsutan Tsukihime - Episodio 3",1453),("Black Clover - Episodio 52",1441)]
 vinheta=5
 inicio=datetime.datetime.now(datetime.timezone.utc)
 def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
