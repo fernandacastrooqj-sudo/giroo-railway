@@ -8,7 +8,6 @@ dl(){
     mv "/app/$1.tmp" "/app/$1"
   fi
 }
-dl steamboat-willie.mp4 "https://muse.ai/files/1590592750793665/1962091724776865/wwdtm6t55r1f7vniwebb7y7n/steamboat-willie.mp4"
 dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1203657415528254/vmhczraj9wrhynagw74k1s2g/vinheta.mp4"
 
 # --- Blocos do Matheus via Catbox (link permanente) ---
@@ -286,38 +285,52 @@ if [ -s /app/magic-mess-academy.mp4 ]; then MAGIC_OK=1; fi
 KURO_OK=0
 prep_catbox "https://files.catbox.moe/qcq94h.mp4" kurogane.mp4 "Kurogane"
 if [ -s /app/kurogane.mp4 ]; then KURO_OK=1; fi
+MAGIC2_OK=0
+prep_catbox "https://files.catbox.moe/g96p33.mp4" magic-mess-academy-ep2.mp4 "Magic Mess Academy Episodio 2"
+if [ -s /app/magic-mess-academy-ep2.mp4 ]; then MAGIC2_OK=1; fi
 
 dur(){
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1
 }
-DUR_STEAMBOAT=$(dur /app/steamboat-willie.mp4)
 DUR_VINHETA=$(dur /app/vinheta.mp4)
 DUR_MAGIC=0
 if [ "$MAGIC_OK" = "1" ]; then DUR_MAGIC=$(dur /app/magic-mess-academy.mp4); fi
 DUR_KURO=0
 if [ "$KURO_OK" = "1" ]; then DUR_KURO=$(dur /app/kurogane.mp4); fi
-echo "grade: steamboat=${DUR_STEAMBOAT}s vinheta=${DUR_VINHETA}s magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s"
+DUR_MAGIC2=0
+if [ "$MAGIC2_OK" = "1" ]; then DUR_MAGIC2=$(dur /app/magic-mess-academy-ep2.mp4); fi
+echo "grade: vinheta=${DUR_VINHETA}s magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s magic2_ok=${MAGIC2_OK} magic2=${DUR_MAGIC2}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s"
 
 {
-  echo "file '/app/steamboat-willie.mp4'"
-  echo "file '/app/vinheta.mp4'"
   if [ "$MAGIC_OK" = "1" ]; then
     echo "file '/app/magic-mess-academy.mp4'"
+    echo "file '/app/vinheta.mp4'"
+  fi
+  if [ "$MAGIC2_OK" = "1" ]; then
+    echo "file '/app/magic-mess-academy-ep2.mp4'"
     echo "file '/app/vinheta.mp4'"
   fi
   if [ "$KURO_OK" = "1" ]; then
     echo "file '/app/kurogane.mp4'"
     echo "file '/app/vinheta.mp4'"
   fi
+  # fallback se todos Catbox falharem: so vinheta, canal nao cai
+  if [ "$MAGIC_OK" != "1" ] && [ "$MAGIC2_OK" != "1" ] && [ "$KURO_OK" != "1" ]; then
+    echo "file '/app/vinheta.mp4'"
+  fi
 } > /app/playlist.txt
 
-MAGIC_OK=$MAGIC_OK KURO_OK=$KURO_OK DUR_STEAMBOAT=$DUR_STEAMBOAT DUR_MAGIC=$DUR_MAGIC DUR_KURO=$DUR_KURO DUR_VINHETA=$DUR_VINHETA python3 - <<'PYEOF2'
+MAGIC_OK=$MAGIC_OK MAGIC2_OK=$MAGIC2_OK KURO_OK=$KURO_OK DUR_MAGIC=$DUR_MAGIC DUR_MAGIC2=$DUR_MAGIC2 DUR_KURO=$DUR_KURO DUR_VINHETA=$DUR_VINHETA python3 - <<'PYEOF2'
 import datetime, os
-grade=[("Steamboat Willie (1928) - dominio publico", int(os.environ["DUR_STEAMBOAT"]))]
+grade=[]
 if os.environ.get("MAGIC_OK")=="1":
-    grade.append(("Magic Mess Academy", int(os.environ["DUR_MAGIC"])))
+    grade.append(("Magic Mess Academy - Episodio 1", int(os.environ["DUR_MAGIC"])))
+if os.environ.get("MAGIC2_OK")=="1":
+    grade.append(("Magic Mess Academy - Episodio 2", int(os.environ["DUR_MAGIC2"])))
 if os.environ.get("KURO_OK")=="1":
     grade.append(("Kurogane", int(os.environ["DUR_KURO"])))
+if not grade:
+    grade=[("Giroo", int(os.environ["DUR_VINHETA"]))]
 vinheta=int(os.environ["DUR_VINHETA"])
 inicio=datetime.datetime.now(datetime.timezone.utc)
 def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
@@ -334,4 +347,16 @@ PYEOF2
 ffmpeg -re -stream_loop -1 -f concat -safe 0 -i /app/playlist.txt -c copy -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments -hls_segment_filename /app/hls/stream%d.ts /app/hls/stream.m3u8 &
 printf '#EXTM3U x-tvg-url="https://giroo-railway-production.up.railway.app/epg.xml"\n#EXTINF:-1 tvg-id="giroo" tvg-name="Giroo",Giroo\nhttps://giroo-railway-production.up.railway.app/stream.m3u8\n' > /app/hls/lista.m3u
 cd /app/hls
-exec python3 -m http.server ${PORT:-8080}
+exec python3 - <<'PYEOF3'
+import http.server, os
+class H(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        super().end_headers()
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.end_headers()
+http.server.ThreadingHTTPServer(("", int(os.environ.get("PORT", "8080"))), H).serve_forever()
+PYEOF3
