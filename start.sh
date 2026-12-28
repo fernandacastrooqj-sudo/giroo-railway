@@ -300,26 +300,36 @@ LOGOEOF
 MAGIC_OK=0
 prep_catbox "https://files.catbox.moe/wkoe4f.mp4" magic-mess-academy.mp4 "Magic Mess Academy"
 if [ -s /app/magic-mess-academy.mp4 ]; then MAGIC_OK=1; fi
-KURO_OK=0
-prep_catbox "https://files.catbox.moe/qcq94h.mp4" kurogane.mp4 "Kurogane"
-if [ -s /app/kurogane.mp4 ]; then KURO_OK=1; fi
 MAGIC2_OK=0
 prep_catbox "https://files.catbox.moe/g96p33.mp4" magic-mess-academy-ep2.mp4 "Magic Mess Academy Episodio 2"
 if [ -s /app/magic-mess-academy-ep2.mp4 ]; then MAGIC2_OK=1; fi
+KURO_OK=0
+prep_catbox "https://files.catbox.moe/qcq94h.mp4" kurogane.mp4 "黒鉄：最後の契約"
+if [ -s /app/kurogane.mp4 ]; then KURO_OK=1; fi
+KURO2_OK=0
+prep_catbox "https://files.catbox.moe/qe6s9p.mp4" kurogane-ep2.mp4 "黒鉄：最後の契約 - Episódio 2"
+if [ -s /app/kurogane-ep2.mp4 ]; then KURO2_OK=1; fi
+KURO3_OK=0
+prep_catbox "https://files.catbox.moe/9l8he3.mp4" kurogane-ep3.mp4 "黒鉄：最後の契約 - Episódio 3"
+if [ -s /app/kurogane-ep3.mp4 ]; then KURO3_OK=1; fi
 
 dur(){
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1
 }
 DUR_MAGIC=0
 if [ "$MAGIC_OK" = "1" ]; then DUR_MAGIC=$(dur /app/magic-mess-academy.mp4); fi
-DUR_KURO=0
-if [ "$KURO_OK" = "1" ]; then DUR_KURO=$(dur /app/kurogane.mp4); fi
 DUR_MAGIC2=0
 if [ "$MAGIC2_OK" = "1" ]; then DUR_MAGIC2=$(dur /app/magic-mess-academy-ep2.mp4); fi
-echo "grade: magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s magic2_ok=${MAGIC2_OK} magic2=${DUR_MAGIC2}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s"
+DUR_KURO=0
+if [ "$KURO_OK" = "1" ]; then DUR_KURO=$(dur /app/kurogane.mp4); fi
+DUR_KURO2=0
+if [ "$KURO2_OK" = "1" ]; then DUR_KURO2=$(dur /app/kurogane-ep2.mp4); fi
+DUR_KURO3=0
+if [ "$KURO3_OK" = "1" ]; then DUR_KURO3=$(dur /app/kurogane-ep3.mp4); fi
+echo "grade: magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s magic2_ok=${MAGIC2_OK} magic2=${DUR_MAGIC2}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s kuro2_ok=${KURO2_OK} kuro2=${DUR_KURO2}s kuro3_ok=${KURO3_OK} kuro3=${DUR_KURO3}s"
 
 # sem nenhum bloco nao ha grade: sai p/ Railway reiniciar e tentar de novo
-if [ "$MAGIC_OK" != "1" ] && [ "$MAGIC2_OK" != "1" ] && [ "$KURO_OK" != "1" ]; then
+if [ "$MAGIC_OK" != "1" ] && [ "$MAGIC2_OK" != "1" ] && [ "$KURO_OK" != "1" ] && [ "$KURO2_OK" != "1" ] && [ "$KURO3_OK" != "1" ]; then
   echo "ERRO: nenhum bloco baixou, reiniciando para tentar de novo"
   exit 1
 fi
@@ -334,9 +344,15 @@ fi
   if [ "$KURO_OK" = "1" ]; then
     echo "file '/app/kurogane.mp4'"
   fi
+  if [ "$KURO2_OK" = "1" ]; then
+    echo "file '/app/kurogane-ep2.mp4'"
+  fi
+  if [ "$KURO3_OK" = "1" ]; then
+    echo "file '/app/kurogane-ep3.mp4'"
+  fi
 } > /app/playlist.txt
 
-MAGIC_OK=$MAGIC_OK MAGIC2_OK=$MAGIC2_OK KURO_OK=$KURO_OK DUR_MAGIC=$DUR_MAGIC DUR_MAGIC2=$DUR_MAGIC2 DUR_KURO=$DUR_KURO python3 - <<'PYEOF2'
+MAGIC_OK=$MAGIC_OK MAGIC2_OK=$MAGIC2_OK KURO_OK=$KURO_OK KURO2_OK=$KURO2_OK KURO3_OK=$KURO3_OK DUR_MAGIC=$DUR_MAGIC DUR_MAGIC2=$DUR_MAGIC2 DUR_KURO=$DUR_KURO DUR_KURO2=$DUR_KURO2 DUR_KURO3=$DUR_KURO3 python3 - <<'PYEOF2'
 import datetime, os
 grade=[]
 if os.environ.get("MAGIC_OK")=="1":
@@ -344,7 +360,11 @@ if os.environ.get("MAGIC_OK")=="1":
 if os.environ.get("MAGIC2_OK")=="1":
     grade.append(("Magic Mess Academy - Episodio 2", int(os.environ["DUR_MAGIC2"])))
 if os.environ.get("KURO_OK")=="1":
-    grade.append(("Kurogane", int(os.environ["DUR_KURO"])))
+    grade.append(("黒鉄：最後の契約", int(os.environ["DUR_KURO"])))
+if os.environ.get("KURO2_OK")=="1":
+    grade.append(("黒鉄：最後の契約 - Episódio 2", int(os.environ["DUR_KURO2"])))
+if os.environ.get("KURO3_OK")=="1":
+    grade.append(("黒鉄：最後の契約 - Episódio 3", int(os.environ["DUR_KURO3"])))
 inicio=datetime.datetime.now(datetime.timezone.utc)
 def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
 linhas=['<?xml version="1.0" encoding="UTF-8"?>','<tv>','<channel id="giroo"><display-name>Giroo</display-name></channel>']
