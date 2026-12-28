@@ -313,7 +313,7 @@ KURO3_OK=0
 prep_catbox "https://files.catbox.moe/9l8he3.mp4" kurogane-ep3.mp4 "黒鉄：最後の契約 - Episódio 3"
 if [ -s /app/kurogane-ep3.mp4 ]; then KURO3_OK=1; fi
 ARMADILHA_OK=0
-prep_catbox "https://drive.google.com/uc?export=download&id=1t6Hn-nc2sDeGCihXR9JvQvZgYG2YpFb3" armadilha-desejo-t1e1.mp4 "Uma Armadilha Chamada Desejo - T1 E1"
+prep_catbox "https://drive.usercontent.google.com/download?id=1t6Hn-nc2sDeGCihXR9JvQvZgYG2YpFb3&export=download&confirm=t" armadilha-desejo-t1e1.mp4 "Uma Armadilha Chamada Desejo - T1 E1"
 if [ -s /app/armadilha-desejo-t1e1.mp4 ]; then ARMADILHA_OK=1; fi
 
 dur(){
