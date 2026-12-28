@@ -11,13 +11,15 @@ dl(){
 dl steamboat-willie.mp4 "https://muse.ai/files/1590592750793665/1962091724776865/wwdtm6t55r1f7vniwebb7y7n/steamboat-willie.mp4"
 dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1203657415528254/vmhczraj9wrhynagw74k1s2g/vinheta.mp4"
 
-# --- Magic Mess Academy (video do Matheus, link permanente do Catbox) ---
-# Se baixar/normalizar falhar, o canal segue so com Steamboat Willie.
-MAGIC_OK=0
-if [ ! -s /app/magic-mess-academy.mp4 ]; then
-  if curl -fL --connect-timeout 15 --max-time 300 --retry 2 -o /app/magic-original.tmp "https://files.catbox.moe/wkoe4f.mp4" \
-     && ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 /app/magic-original.tmp | grep -q .; then
-    base64 -d > /app/logo-giroo.png <<'LOGOEOF'
+# --- Blocos do Matheus via Catbox (link permanente) ---
+# Se baixar/normalizar falhar, o canal segue sem aquele bloco.
+prep_catbox(){
+  local url="$1" out="$2" label="$3" tmp="/app/${out}.original.tmp"
+  if [ -s "/app/$out" ]; then return 0; fi
+  if curl -fL --connect-timeout 15 --max-time 300 --retry 2 -o "$tmp" "$url" \
+     && ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$tmp" | grep -q .; then
+    if [ ! -s /app/logo-giroo.png ]; then
+      base64 -d > /app/logo-giroo.png <<'LOGOEOF'
 iVBORw0KGgoAAAANSUhEUgAAAHgAAAAxCAYAAAARM212AAAACXBIWXMAAAlhAAAJYAChfu82AAAA
 lWVYSWZJSSoACAAAAAQAAAEEAAEAAAB4AAAAAQEEAAEAAAAxAAAAaYcNAAEAAAA+AAAAEgEEAAEA
 AAAAAAAAAAAAAAQAIKQCACEAAAB0AAAACJIEAAEAAAAAAAAAAqADAAEAAAB4AAAAA6ADAAEAAAAx
@@ -256,31 +258,34 @@ IptcdIZd145DfH4b6zXz6rWCzm+0P+O4RfyrPCQW2u1SXCoQIwri/MGHOKkBs5MYuRvGF/YLQIwR
 h1ggpYLBYEd47kBbxeTy7Seu7F7rrnFsSRWJqUO0Xol37EeP8XT+X7qX9HWOkbsVAAAAAElFTkSu
 QmCC
 LOGOEOF
-    if ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /app/magic-original.tmp | grep -q .; then
-      AUDIO_IN=()
-      AUDIO_MAP=(-map 0:a:0)
-      LOGO_IDX=1
-    else
-      AUDIO_IN=(-f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100)
-      AUDIO_MAP=(-map 1:a:0)
-      LOGO_IDX=2
     fi
-    if ffmpeg -y -loglevel error -i /app/magic-original.tmp "${AUDIO_IN[@]}" -loop 1 -i /app/logo-giroo.png \
+    if ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$tmp" | grep -q .; then
+      AUDIO_IN=(); AUDIO_MAP=(-map 0:a:0); LOGO_IDX=1
+    else
+      AUDIO_IN=(-f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100); AUDIO_MAP=(-map 1:a:0); LOGO_IDX=2
+    fi
+    if ffmpeg -y -loglevel error -i "$tmp" "${AUDIO_IN[@]}" -loop 1 -i /app/logo-giroo.png \
         -filter_complex "[0:v]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,fps=24000/1001,setsar=1,format=yuv420p[base];[base][$LOGO_IDX:v]overlay=W-w-12:12:shortest=1[v]" \
         -map "[v]" "${AUDIO_MAP[@]}" -shortest \
         -c:v libx264 -profile:v high -preset veryfast -b:v 250k -maxrate 250k -bufsize 500k -g 48 \
-        -c:a aac -ac 2 -ar 44100 -b:a 64k /app/magic-mess-academy.tmp.mp4; then
-      mv /app/magic-mess-academy.tmp.mp4 /app/magic-mess-academy.mp4
+        -c:a aac -ac 2 -ar 44100 -b:a 64k "/app/${out}.tmp.mp4"; then
+      mv "/app/${out}.tmp.mp4" "/app/$out"
     else
-      echo "AVISO: normalizacao do Magic Mess Academy falhou, seguindo sem ele"
-      rm -f /app/magic-mess-academy.tmp.mp4
+      echo "AVISO: normalizacao de $label falhou, seguindo sem ele"
+      rm -f "/app/${out}.tmp.mp4"
     fi
   else
-    echo "AVISO: download do Catbox falhou, seguindo so com Steamboat Willie"
+    echo "AVISO: download de $label falhou, seguindo sem ele"
   fi
-  rm -f /app/magic-original.tmp
-fi
+  rm -f "$tmp"
+  return 0
+}
+MAGIC_OK=0
+prep_catbox "https://files.catbox.moe/wkoe4f.mp4" magic-mess-academy.mp4 "Magic Mess Academy"
 if [ -s /app/magic-mess-academy.mp4 ]; then MAGIC_OK=1; fi
+KURO_OK=0
+prep_catbox "https://files.catbox.moe/qcq94h.mp4" kurogane.mp4 "Kurogane"
+if [ -s /app/kurogane.mp4 ]; then KURO_OK=1; fi
 
 dur(){
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1
@@ -289,7 +294,9 @@ DUR_STEAMBOAT=$(dur /app/steamboat-willie.mp4)
 DUR_VINHETA=$(dur /app/vinheta.mp4)
 DUR_MAGIC=0
 if [ "$MAGIC_OK" = "1" ]; then DUR_MAGIC=$(dur /app/magic-mess-academy.mp4); fi
-echo "grade: steamboat=${DUR_STEAMBOAT}s vinheta=${DUR_VINHETA}s magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s"
+DUR_KURO=0
+if [ "$KURO_OK" = "1" ]; then DUR_KURO=$(dur /app/kurogane.mp4); fi
+echo "grade: steamboat=${DUR_STEAMBOAT}s vinheta=${DUR_VINHETA}s magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s"
 
 {
   echo "file '/app/steamboat-willie.mp4'"
@@ -298,13 +305,19 @@ echo "grade: steamboat=${DUR_STEAMBOAT}s vinheta=${DUR_VINHETA}s magic_ok=${MAGI
     echo "file '/app/magic-mess-academy.mp4'"
     echo "file '/app/vinheta.mp4'"
   fi
+  if [ "$KURO_OK" = "1" ]; then
+    echo "file '/app/kurogane.mp4'"
+    echo "file '/app/vinheta.mp4'"
+  fi
 } > /app/playlist.txt
 
-MAGIC_OK=$MAGIC_OK DUR_STEAMBOAT=$DUR_STEAMBOAT DUR_MAGIC=$DUR_MAGIC DUR_VINHETA=$DUR_VINHETA python3 - <<'PYEOF2'
+MAGIC_OK=$MAGIC_OK KURO_OK=$KURO_OK DUR_STEAMBOAT=$DUR_STEAMBOAT DUR_MAGIC=$DUR_MAGIC DUR_KURO=$DUR_KURO DUR_VINHETA=$DUR_VINHETA python3 - <<'PYEOF2'
 import datetime, os
 grade=[("Steamboat Willie (1928) - dominio publico", int(os.environ["DUR_STEAMBOAT"]))]
 if os.environ.get("MAGIC_OK")=="1":
     grade.append(("Magic Mess Academy", int(os.environ["DUR_MAGIC"])))
+if os.environ.get("KURO_OK")=="1":
+    grade.append(("Kurogane", int(os.environ["DUR_KURO"])))
 vinheta=int(os.environ["DUR_VINHETA"])
 inicio=datetime.datetime.now(datetime.timezone.utc)
 def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
