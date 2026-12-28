@@ -312,6 +312,9 @@ if [ -s /app/kurogane-ep2.mp4 ]; then KURO2_OK=1; fi
 KURO3_OK=0
 prep_catbox "https://files.catbox.moe/9l8he3.mp4" kurogane-ep3.mp4 "黒鉄：最後の契約 - Episódio 3"
 if [ -s /app/kurogane-ep3.mp4 ]; then KURO3_OK=1; fi
+ARMADILHA_OK=0
+prep_catbox "https://drive.google.com/uc?export=download&id=1t6Hn-nc2sDeGCihXR9JvQvZgYG2YpFb3" armadilha-desejo-t1e1.mp4 "Uma Armadilha Chamada Desejo - T1 E1"
+if [ -s /app/armadilha-desejo-t1e1.mp4 ]; then ARMADILHA_OK=1; fi
 
 dur(){
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1
@@ -326,10 +329,12 @@ DUR_KURO2=0
 if [ "$KURO2_OK" = "1" ]; then DUR_KURO2=$(dur /app/kurogane-ep2.mp4); fi
 DUR_KURO3=0
 if [ "$KURO3_OK" = "1" ]; then DUR_KURO3=$(dur /app/kurogane-ep3.mp4); fi
-echo "grade: magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s magic2_ok=${MAGIC2_OK} magic2=${DUR_MAGIC2}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s kuro2_ok=${KURO2_OK} kuro2=${DUR_KURO2}s kuro3_ok=${KURO3_OK} kuro3=${DUR_KURO3}s"
+DUR_ARMADILHA=0
+if [ "$ARMADILHA_OK" = "1" ]; then DUR_ARMADILHA=$(dur /app/armadilha-desejo-t1e1.mp4); fi
+echo "grade: magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s magic2_ok=${MAGIC2_OK} magic2=${DUR_MAGIC2}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s kuro2_ok=${KURO2_OK} kuro2=${DUR_KURO2}s kuro3_ok=${KURO3_OK} kuro3=${DUR_KURO3}s armadilha_ok=${ARMADILHA_OK} armadilha=${DUR_ARMADILHA}s"
 
 # sem nenhum bloco nao ha grade: sai p/ Railway reiniciar e tentar de novo
-if [ "$MAGIC_OK" != "1" ] && [ "$MAGIC2_OK" != "1" ] && [ "$KURO_OK" != "1" ] && [ "$KURO2_OK" != "1" ] && [ "$KURO3_OK" != "1" ]; then
+if [ "$MAGIC_OK" != "1" ] && [ "$MAGIC2_OK" != "1" ] && [ "$KURO_OK" != "1" ] && [ "$KURO2_OK" != "1" ] && [ "$KURO3_OK" != "1" ] && [ "$ARMADILHA_OK" != "1" ]; then
   echo "ERRO: nenhum bloco baixou, reiniciando para tentar de novo"
   exit 1
 fi
@@ -350,9 +355,12 @@ fi
   if [ "$KURO3_OK" = "1" ]; then
     echo "file '/app/kurogane-ep3.mp4'"
   fi
+  if [ "$ARMADILHA_OK" = "1" ]; then
+    echo "file '/app/armadilha-desejo-t1e1.mp4'"
+  fi
 } > /app/playlist.txt
 
-MAGIC_OK=$MAGIC_OK MAGIC2_OK=$MAGIC2_OK KURO_OK=$KURO_OK KURO2_OK=$KURO2_OK KURO3_OK=$KURO3_OK DUR_MAGIC=$DUR_MAGIC DUR_MAGIC2=$DUR_MAGIC2 DUR_KURO=$DUR_KURO DUR_KURO2=$DUR_KURO2 DUR_KURO3=$DUR_KURO3 python3 - <<'PYEOF2'
+MAGIC_OK=$MAGIC_OK MAGIC2_OK=$MAGIC2_OK KURO_OK=$KURO_OK KURO2_OK=$KURO2_OK KURO3_OK=$KURO3_OK ARMADILHA_OK=$ARMADILHA_OK DUR_MAGIC=$DUR_MAGIC DUR_MAGIC2=$DUR_MAGIC2 DUR_KURO=$DUR_KURO DUR_KURO2=$DUR_KURO2 DUR_KURO3=$DUR_KURO3 DUR_ARMADILHA=$DUR_ARMADILHA python3 - <<'PYEOF2'
 import datetime, os
 grade=[]
 if os.environ.get("MAGIC_OK")=="1":
@@ -365,6 +373,8 @@ if os.environ.get("KURO2_OK")=="1":
     grade.append(("黒鉄：最後の契約 - Episódio 2", int(os.environ["DUR_KURO2"])))
 if os.environ.get("KURO3_OK")=="1":
     grade.append(("黒鉄：最後の契約 - Episódio 3", int(os.environ["DUR_KURO3"])))
+if os.environ.get("ARMADILHA_OK")=="1":
+    grade.append(("Uma Armadilha Chamada Desejo - T1 E1", int(os.environ["DUR_ARMADILHA"])))
 inicio=datetime.datetime.now(datetime.timezone.utc)
 def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
 linhas=['<?xml version="1.0" encoding="UTF-8"?>','<tv>','<channel id="giroo"><display-name>Giroo</display-name></channel>']
