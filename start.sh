@@ -1,24 +1,18 @@
 #!/bin/bash
-set -e
-mkdir -p /app/hls
-cd /app
-dl(){
-  if [ ! -s "/app/$1" ]; then
-    curl -fL --retry 3 -o "/app/$1.tmp" "$2"
-    mv "/app/$1.tmp" "/app/$1"
-  fi
-}
-dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1203657415528254/vmhczraj9wrhynagw74k1s2g/vinheta.mp4"
+# Giroo - subida rapida:
+# 1) servidor HTTP + lista/EPG + tela preta tecnica sobem em segundos;
+# 2) Magic ep1/ep2 e Kurogane baixam/convertem em background;
+# 3) quando prontos, o stream troca sem reiniciar o servidor.
+# Sem vinheta na grade. A tela preta e so placeholder tecnico, nao e programacao.
+APP="${APP:-/app}"
+PORT="${PORT:-8080}"
+mkdir -p "$APP/hls/espera" "$APP/hls/grade"
+cd "$APP"
+log(){ echo "[$(date -u +%H:%M:%S)] $*"; }
 
-# --- Blocos do Matheus via Catbox (link permanente) ---
-# Se baixar/normalizar falhar, o canal segue sem aquele bloco.
-prep_catbox(){
-  local url="$1" out="$2" label="$3" tmp="/app/${out}.original.tmp"
-  if [ -s "/app/$out" ]; then return 0; fi
-  if curl -fL --connect-timeout 15 --max-time 300 --retry 2 -o "$tmp" "$url" \
-     && ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$tmp" | grep -q .; then
-    if [ ! -s /app/logo-giroo.png ]; then
-      base64 -d > /app/logo-giroo.png <<'LOGOEOF'
+# --- logo (embutida, sem download) ---
+if [ ! -s "$APP/logo-giroo.png" ]; then
+  base64 -d > "$APP/logo-giroo.png" <<'LOGOEOF'
 iVBORw0KGgoAAAANSUhEUgAAAHgAAAAxCAYAAAARM212AAAACXBIWXMAAAlhAAAJYAChfu82AAAA
 lWVYSWZJSSoACAAAAAQAAAEEAAEAAAB4AAAAAQEEAAEAAAAxAAAAaYcNAAEAAAA+AAAAEgEEAAEA
 AAAAAAAAAAAAAAQAIKQCACEAAAB0AAAACJIEAAEAAAAAAAAAAqADAAEAAAB4AAAAA6ADAAEAAAAx
@@ -257,97 +251,163 @@ IptcdIZd145DfH4b6zXz6rWCzm+0P+O4RfyrPCQW2u1SXCoQIwri/MGHOKkBs5MYuRvGF/YLQIwR
 h1ggpYLBYEd47kBbxeTy7Seu7F7rrnFsSRWJqUO0Xol37EeP8XT+X7qX9HWOkbsVAAAAAElFTkSu
 QmCC
 LOGOEOF
+fi
+
+# --- placeholder tecnico: tela preta muda, mesmos parametros da grade ---
+if [ ! -s "$APP/espera.mp4" ]; then
+  ffmpeg -y -loglevel error \
+    -f lavfi -i color=c=black:s=640x360:r=24000/1001:d=5 \
+    -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100 \
+    -shortest -c:v libx264 -profile:v high -preset ultrafast -b:v 250k -maxrate 250k -bufsize 500k -g 48 \
+    -pix_fmt yuv420p -c:a aac -ac 2 -ar 44100 -b:a 64k "$APP/espera.mp4"
+fi
+
+# --- lista e EPG imediatos ---
+# Duracoes iniciais conhecidas (magic1=1500s, kuro=1403s); magic2 e estimativa
+# ate a preparacao medir a real e regenerar o EPG exato na troca do stream.
+printf '#EXTM3U x-tvg-url="https://giroo-railway-production.up.railway.app/epg.xml"\n#EXTINF:-1 tvg-id="giroo" tvg-name="Giroo",Giroo\nhttps://giroo-railway-production.up.railway.app/stream.m3u8\n' > "$APP/hls/lista.m3u"
+
+gen_epg(){ # $1=arquivo $2=inicio_epoch $3..= "Nome|duracao"
+  local out="$1" inicio="$2"; shift 2
+  INICIO="$inicio" GRADE="$(printf '%s\n' "$@")" python3 - <<'PYEOF'
+import datetime, os
+grade=[]
+for linha in os.environ["GRADE"].splitlines():
+    nome, dur = linha.rsplit("|", 1)
+    grade.append((nome, int(dur)))
+inicio = datetime.datetime.fromtimestamp(int(os.environ["INICIO"]), datetime.timezone.utc)
+def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
+linhas = ['<?xml version="1.0" encoding="UTF-8"?>', '<tv>',
+          '<channel id="giroo"><display-name>Giroo</display-name></channel>']
+t = inicio
+fim = inicio + datetime.timedelta(days=7)
+while t < fim:
+    for nome, dur in grade:
+        ini = t; t = t + datetime.timedelta(seconds=dur)
+        linhas.append(f'<programme start="{fmt(ini)}" stop="{fmt(t)}" channel="giroo"><title lang="pt">{nome}</title></programme>')
+linhas.append('</tv>')
+open(os.environ["EPG_OUT"], 'w').write("\n".join(linhas))
+PYEOF
+}
+EPG_OUT="$APP/hls/epg.xml" gen_epg "$APP/hls/epg.xml" "$(date +%s)" \
+  "Magic Mess Academy - Episodio 1|1500" \
+  "Magic Mess Academy - Episodio 2|1500" \
+  "Kurogane|1403"
+
+echo espera > "$APP/hls/current"
+
+# --- stream de espera (tela preta) no ar ja ---
+ffmpeg -re -stream_loop -1 -i "$APP/espera.mp4" -c copy -f hls \
+  -hls_time 2 -hls_list_size 6 -hls_flags delete_segments \
+  -start_number "$(date +%s)" \
+  -hls_segment_filename "$APP/hls/espera/stream%d.ts" \
+  "$APP/hls/espera/stream.m3u8" >/dev/null 2>&1 &
+ESPERA_PID=$!
+# espera a playlist da espera existir p/ o primeiro play nao tomar 503
+for i in $(seq 1 15); do [ -s "$APP/hls/espera/stream.m3u8" ] && break; sleep 1; done
+log "canal no ar (espera tecnica), preparando grade em background"
+
+# --- preparacao em background ---
+(
+  set +e
+  dl(){ # $1=url $2=arquivo_original
+    [ -s "$2" ] && return 0
+    curl -fsSL --connect-timeout 15 --max-time 600 --retry 2 -o "$2.tmp" "$1" && mv "$2.tmp" "$2"
+  }
+  encode(){ # $1=original $2=saida $3=rotulo
+    local tmp="$1" out="$2" label="$3"
+    [ -s "$out" ] && return 0
+    if ! ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$tmp" | grep -q .; then
+      log "AVISO: $label invalido, seguindo sem ele"; return 1
     fi
     if ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$tmp" | grep -q .; then
       AUDIO_IN=(); AUDIO_MAP=(-map 0:a:0); LOGO_IDX=1
     else
       AUDIO_IN=(-f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100); AUDIO_MAP=(-map 1:a:0); LOGO_IDX=2
     fi
-    if ffmpeg -y -loglevel error -i "$tmp" "${AUDIO_IN[@]}" -loop 1 -i /app/logo-giroo.png \
+    log "convertendo $label"
+    if ffmpeg -y -loglevel error -i "$tmp" "${AUDIO_IN[@]}" -loop 1 -i "$APP/logo-giroo.png" \
         -filter_complex "[0:v]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,fps=24000/1001,setsar=1,format=yuv420p[base];[base][$LOGO_IDX:v]overlay=W-w-12:12:shortest=1[v]" \
         -map "[v]" "${AUDIO_MAP[@]}" -shortest \
         -c:v libx264 -profile:v high -preset veryfast -b:v 250k -maxrate 250k -bufsize 500k -g 48 \
-        -c:a aac -ac 2 -ar 44100 -b:a 64k "/app/${out}.tmp.mp4"; then
-      mv "/app/${out}.tmp.mp4" "/app/$out"
+        -c:a aac -ac 2 -ar 44100 -b:a 64k "$out.tmp.mp4"; then
+      mv "$out.tmp.mp4" "$out"; log "$label pronto"
     else
-      echo "AVISO: normalizacao de $label falhou, seguindo sem ele"
-      rm -f "/app/${out}.tmp.mp4"
+      log "AVISO: conversao de $label falhou, seguindo sem ele"; rm -f "$out.tmp.mp4"; return 1
     fi
-  else
-    echo "AVISO: download de $label falhou, seguindo sem ele"
-  fi
-  rm -f "$tmp"
-  return 0
-}
-MAGIC_OK=0
-prep_catbox "https://files.catbox.moe/wkoe4f.mp4" magic-mess-academy.mp4 "Magic Mess Academy"
-if [ -s /app/magic-mess-academy.mp4 ]; then MAGIC_OK=1; fi
-KURO_OK=0
-prep_catbox "https://files.catbox.moe/qcq94h.mp4" kurogane.mp4 "Kurogane"
-if [ -s /app/kurogane.mp4 ]; then KURO_OK=1; fi
-MAGIC2_OK=0
-prep_catbox "https://files.catbox.moe/g96p33.mp4" magic-mess-academy-ep2.mp4 "Magic Mess Academy Episodio 2"
-if [ -s /app/magic-mess-academy-ep2.mp4 ]; then MAGIC2_OK=1; fi
+  }
+  dur(){ ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1; }
 
-dur(){
-  ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1
-}
-DUR_VINHETA=$(dur /app/vinheta.mp4)
-DUR_MAGIC=0
-if [ "$MAGIC_OK" = "1" ]; then DUR_MAGIC=$(dur /app/magic-mess-academy.mp4); fi
-DUR_KURO=0
-if [ "$KURO_OK" = "1" ]; then DUR_KURO=$(dur /app/kurogane.mp4); fi
-DUR_MAGIC2=0
-if [ "$MAGIC2_OK" = "1" ]; then DUR_MAGIC2=$(dur /app/magic-mess-academy-ep2.mp4); fi
-echo "grade: vinheta=${DUR_VINHETA}s magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s magic2_ok=${MAGIC2_OK} magic2=${DUR_MAGIC2}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s"
+  # downloads em paralelo; conversao sequencial (CPU fraca, nao travar o stream)
+  dl "${MAGIC1_URL:-https://files.catbox.moe/wkoe4f.mp4}" "$APP/magic1.original.mp4" & P1=$!
+  dl "${MAGIC2_URL:-https://files.catbox.moe/g96p33.mp4}" "$APP/magic2.original.mp4" & P2=$!
+  dl "${KURO_URL:-https://files.catbox.moe/qcq94h.mp4}"  "$APP/kuro.original.mp4"  & P3=$!
 
-{
-  if [ "$MAGIC_OK" = "1" ]; then
-    echo "file '/app/magic-mess-academy.mp4'"
-    echo "file '/app/vinheta.mp4'"
-  fi
-  if [ "$MAGIC2_OK" = "1" ]; then
-    echo "file '/app/magic-mess-academy-ep2.mp4'"
-    echo "file '/app/vinheta.mp4'"
-  fi
-  if [ "$KURO_OK" = "1" ]; then
-    echo "file '/app/kurogane.mp4'"
-    echo "file '/app/vinheta.mp4'"
-  fi
-  # fallback se todos Catbox falharem: so vinheta, canal nao cai
-  if [ "$MAGIC_OK" != "1" ] && [ "$MAGIC2_OK" != "1" ] && [ "$KURO_OK" != "1" ]; then
-    echo "file '/app/vinheta.mp4'"
-  fi
-} > /app/playlist.txt
+  wait $P1; encode "$APP/magic1.original.mp4" "$APP/magic-mess-academy.mp4"     "Magic Mess Academy Episodio 1"
+  wait $P2; encode "$APP/magic2.original.mp4" "$APP/magic-mess-academy-ep2.mp4" "Magic Mess Academy Episodio 2"
+  wait $P3; encode "$APP/kuro.original.mp4"   "$APP/kurogane.mp4"               "Kurogane"
+  rm -f "$APP"/*.original.mp4
 
-MAGIC_OK=$MAGIC_OK MAGIC2_OK=$MAGIC2_OK KURO_OK=$KURO_OK DUR_MAGIC=$DUR_MAGIC DUR_MAGIC2=$DUR_MAGIC2 DUR_KURO=$DUR_KURO DUR_VINHETA=$DUR_VINHETA python3 - <<'PYEOF2'
-import datetime, os
-grade=[]
-if os.environ.get("MAGIC_OK")=="1":
-    grade.append(("Magic Mess Academy - Episodio 1", int(os.environ["DUR_MAGIC"])))
-if os.environ.get("MAGIC2_OK")=="1":
-    grade.append(("Magic Mess Academy - Episodio 2", int(os.environ["DUR_MAGIC2"])))
-if os.environ.get("KURO_OK")=="1":
-    grade.append(("Kurogane", int(os.environ["DUR_KURO"])))
-if not grade:
-    grade=[("Giroo", int(os.environ["DUR_VINHETA"]))]
-vinheta=int(os.environ["DUR_VINHETA"])
-inicio=datetime.datetime.now(datetime.timezone.utc)
-def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
-linhas=['<?xml version="1.0" encoding="UTF-8"?>','<tv>','<channel id="giroo"><display-name>Giroo</display-name></channel>']
-t=inicio
-fim=inicio+datetime.timedelta(days=7)
-while t<fim:
-    for nome,dur in grade:
-        ini=t; t=t+datetime.timedelta(seconds=dur+vinheta)
-        linhas.append(f'<programme start="{fmt(ini)}" stop="{fmt(t)}" channel="giroo"><title lang="pt">{nome}</title></programme>')
-linhas.append('</tv>')
-open('/app/hls/epg.xml','w').write("\n".join(linhas))
-PYEOF2
-ffmpeg -re -stream_loop -1 -f concat -safe 0 -i /app/playlist.txt -c copy -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments -hls_segment_filename /app/hls/stream%d.ts /app/hls/stream.m3u8 &
-printf '#EXTM3U x-tvg-url="https://giroo-railway-production.up.railway.app/epg.xml"\n#EXTINF:-1 tvg-id="giroo" tvg-name="Giroo",Giroo\nhttps://giroo-railway-production.up.railway.app/stream.m3u8\n' > /app/hls/lista.m3u
-cd /app/hls
-exec python3 - <<'PYEOF3'
+  : > "$APP/playlist.txt"
+  GRADE_EPG=()
+  if [ -s "$APP/magic-mess-academy.mp4" ]; then
+    echo "file '$APP/magic-mess-academy.mp4'" >> "$APP/playlist.txt"
+    GRADE_EPG+=("Magic Mess Academy - Episodio 1|$(dur "$APP/magic-mess-academy.mp4")")
+  fi
+  if [ -s "$APP/magic-mess-academy-ep2.mp4" ]; then
+    echo "file '$APP/magic-mess-academy-ep2.mp4'" >> "$APP/playlist.txt"
+    GRADE_EPG+=("Magic Mess Academy - Episodio 2|$(dur "$APP/magic-mess-academy-ep2.mp4")")
+  fi
+  if [ -s "$APP/kurogane.mp4" ]; then
+    echo "file '$APP/kurogane.mp4'" >> "$APP/playlist.txt"
+    GRADE_EPG+=("Kurogane|$(dur "$APP/kurogane.mp4")")
+  fi
+
+  if [ ! -s "$APP/playlist.txt" ]; then
+    log "AVISO: nenhum bloco preparou; canal segue na espera tecnica"
+    EPG_OUT="$APP/hls/epg.xml.tmp" gen_epg "$APP/hls/epg.xml.tmp" "$(date +%s)" "Giroo|3600" \
+      && mv "$APP/hls/epg.xml.tmp" "$APP/hls/epg.xml"
+    exit 0
+  fi
+
+  log "grade pronta: ${GRADE_EPG[*]}"
+  INICIO_GRADE=$(date +%s)
+  ffmpeg -re -stream_loop -1 -f concat -safe 0 -i "$APP/playlist.txt" -c copy -f hls \
+    -hls_time 4 -hls_list_size 6 -hls_flags delete_segments+discont_start \
+    -start_number "$INICIO_GRADE" \
+    -hls_segment_filename "$APP/hls/grade/stream%d.ts" \
+    "$APP/hls/grade/stream.m3u8" >/dev/null 2>&1 &
+  GRADE_PID=$!
+
+  # espera a grade ter segmentos antes de trocar (sem buraco pro player)
+  for i in $(seq 1 30); do
+    N=$(grep -c '\.ts$' "$APP/hls/grade/stream.m3u8" 2>/dev/null || echo 0)
+    [ "$N" -ge 2 ] && break
+    sleep 2
+  done
+
+  EPG_OUT="$APP/hls/epg.xml.tmp" gen_epg "$APP/hls/epg.xml.tmp" "$INICIO_GRADE" "${GRADE_EPG[@]}" \
+    && mv "$APP/hls/epg.xml.tmp" "$APP/hls/epg.xml"
+  echo grade > "$APP/hls/current.tmp" && mv "$APP/hls/current.tmp" "$APP/hls/current"
+  log "stream trocado para a grade (sem reiniciar servidor)"
+  sleep 15
+  kill "$ESPERA_PID" 2>/dev/null
+  wait "$GRADE_PID"
+  # se o ffmpeg da grade cair, reinicia a grade (arquivos ja convertidos)
+  while true; do
+    log "AVISO: ffmpeg da grade terminou; reiniciando grade em 5s"
+    sleep 5
+    ffmpeg -re -stream_loop -1 -f concat -safe 0 -i "$APP/playlist.txt" -c copy -f hls \
+      -hls_time 4 -hls_list_size 6 -hls_flags delete_segments+discont_start \
+      -start_number "$(date +%s)" \
+      -hls_segment_filename "$APP/hls/grade/stream%d.ts" \
+      "$APP/hls/grade/stream.m3u8" >/dev/null 2>&1
+  done
+) &
+
+# --- servidor HTTP (sobe ja; /stream.m3u8 segue o ponteiro current) ---
+cd "$APP/hls"
+exec python3 - <<'PYEOF'
 import http.server, os
 class H(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
@@ -358,5 +418,28 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.end_headers()
+    def do_GET(self):
+        if self.path.split("?")[0] == "/stream.m3u8":
+            try:
+                cur = open("current").read().strip()
+                body = open(os.path.join(cur, "stream.m3u8"), "rb").read().decode()
+            except OSError:
+                self.send_response(503)
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(b"#EXTM3U\n")
+                return
+            body = "\n".join(
+                f"{cur}/{linha}" if linha.endswith(".ts") else linha
+                for linha in body.splitlines()) + "\n"
+            data = body.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        super().do_GET()
 http.server.ThreadingHTTPServer(("", int(os.environ.get("PORT", "8080"))), H).serve_forever()
-PYEOF3
+PYEOF
