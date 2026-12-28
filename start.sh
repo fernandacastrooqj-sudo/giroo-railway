@@ -7,6 +7,24 @@ cd /app
 prep_catbox(){
   local url="$1" out="$2" label="$3" tmp="/app/${out}.original.tmp"
   if [ -s "/app/$out" ]; then return 0; fi
+  # Cache persistente (Railway Volume em /data, se existir):
+  # convertido guardado la e reutilizado sem baixar/converter de novo.
+  # Nome inclui hash da URL: se o link mudar, nao pega cache velho.
+  local cache=""
+  if [ -d /data ] && mkdir -p /data/giroo-cache 2>/dev/null && [ -w /data/giroo-cache ]; then
+    local hash
+    hash=$(printf '%s' "$url" | sha256sum | cut -c1-12)
+    cache="/data/giroo-cache/${out%.mp4}-${hash}.mp4"
+    if [ -s "$cache" ]; then
+      if ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$cache" | grep -q .; then
+        echo "cache: $label reutilizado de $cache (sem baixar/converter)"
+        ln -f "$cache" "/app/$out" 2>/dev/null || cp "$cache" "/app/$out"
+        return 0
+      fi
+      echo "AVISO: cache de $label invalido, removendo e refazendo"
+      rm -f "$cache"
+    fi
+  fi
   if curl -fL --connect-timeout 15 --max-time 300 --retry 2 -o "$tmp" "$url" \
      && ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$tmp" | grep -q .; then
     if [ ! -s /app/logo-giroo.png ]; then
@@ -261,6 +279,14 @@ LOGOEOF
         -c:v libx264 -profile:v high -preset veryfast -b:v 250k -maxrate 250k -bufsize 500k -g 48 \
         -c:a aac -ac 2 -ar 44100 -b:a 64k "/app/${out}.tmp.mp4"; then
       mv "/app/${out}.tmp.mp4" "/app/$out"
+      if [ -n "$cache" ]; then
+        if cp "/app/$out" "${cache}.tmp" 2>/dev/null && mv "${cache}.tmp" "$cache"; then
+          echo "cache: $label guardado em $cache"
+        else
+          echo "AVISO: nao consegui guardar cache de $label em /data"
+          rm -f "${cache}.tmp"
+        fi
+      fi
     else
       echo "AVISO: normalizacao de $label falhou, seguindo sem ele"
       rm -f "/app/${out}.tmp.mp4"
