@@ -1,6 +1,6 @@
 #!/bin/bash
 set -e
-mkdir -p /app/hls /data
+mkdir -p /app/hls
 cd /app
 dl(){
   if [ ! -s "/app/$1" ]; then
@@ -8,20 +8,14 @@ dl(){
     mv "/app/$1.tmp" "/app/$1"
   fi
 }
-dl desenho.mp4 "https://muse.ai/files/1590592750793665/1225168293272291/a7vxh4g90tu9go91py2anc3v/desenho.mp4"
-dl desenho2.mp4 "https://muse.ai/files/1590592750793665/4871712693059897/c1669zqheetoqi1aab9dg8u3/desenho2.mp4"
-dl desenho3.mp4 "https://muse.ai/files/1590592750793665/1707942357538904/rek84gfhh37dvp2r3wb3w3zn/desenho3.mp4"
-dl desenho4.mp4 "https://muse.ai/files/1590592750793665/2474823766385235/g3wzujiq24q7e30ojvn85it3/desenho4.mp4"
-dl desenho5.mp4 "https://muse.ai/files/1590592750793665/2493873771380164/p7gdhn49pyndt8ev4r0n21z1/desenho5.mp4"
-dl desenho6a.mp4 "https://muse.ai/files/1590592750793665/1722230892963333/buv7eteysndqm600r8yiz30r/desenho6a.mp4"
-dl desenho6b.mp4 "https://muse.ai/files/1590592750793665/1196578832947464/18d6sv7m5c0xuu0dlzzhuqkd/desenho6b.mp4"
-dl desenho7.mp4 "https://muse.ai/files/1590592750793665/2077231646986744/hehb6gtlzwjzri3rfw7eyxgy/desenho7.mp4"
-dl blackclover52.mp4 "https://muse.ai/files/1590592750793665/2255320375384813/cg3ma8qdnh90ayof9oflaqi4/blackclover52.mp4"
-dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1941044657063561/fiqfhv1r83p52vmu6c9rp774/vinheta.mp4"
-printf "file '/app/desenho2.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/desenho3.mp4'\nfile '/app/vinheta.mp4'\nfile '/app/blackclover52.mp4'\nfile '/app/vinheta.mp4'\n" > /app/playlist.txt
+dl steamboat-willie.mp4 "https://muse.ai/files/1590592750793665/1962091724776865/wwdtm6t55r1f7vniwebb7y7n/steamboat-willie.mp4"
+dl vinheta.mp4 "https://muse.ai/files/1590592750793665/1203657415528254/vmhczraj9wrhynagw74k1s2g/vinheta.mp4"
+printf "file '/app/steamboat-willie.mp4'
+file '/app/vinheta.mp4'
+" > /app/playlist.txt
 python3 - <<'PYEOF'
 import datetime
-grade=[("Shingetsutan Tsukihime - Episodio 2",1462),("Shingetsutan Tsukihime - Episodio 3",1453),("Black Clover - Episodio 52",1441)]
+grade=[("Steamboat Willie (1928) - dominio publico",467)]
 vinheta=5
 inicio=datetime.datetime.now(datetime.timezone.utc)
 def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
