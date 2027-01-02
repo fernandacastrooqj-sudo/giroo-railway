@@ -1,0 +1,17 @@
+# GRADE DA GIROO - e so editar este arquivo no GitHub
+#
+# Como funciona:
+# - Uma linha para cada desenho/episodio, na ordem que passa no canal.
+# - Formato:  Nome que aparece no EPG | link do video
+# - Para trocar o nome no EPG: muda so o nome, antes do | , e salva (Commit).
+# - Para adicionar: copia uma linha, troca nome e link.
+# - Para tirar um bloco: apaga a linha dele (ou coloca # no comeco da linha).
+# - Linhas comecando com # sao comentarios, o canal ignora.
+# - Nao apaga o | que separa o nome do link.
+#
+Magic Mess Academy - Episodio 1 | https://files.catbox.moe/wkoe4f.mp4
+Magic Mess Academy - Episodio 2 | https://files.catbox.moe/g96p33.mp4
+黒鉄：最後の契約 | https://files.catbox.moe/qcq94h.mp4
+黒鉄：最後の契約 - Episódio 2 | https://files.catbox.moe/qe6s9p.mp4
+黒鉄：最後の契約 - Episódio 3 | https://files.catbox.moe/9l8he3.mp4
+Uma Armadilha Chamada Desejo - T1 E1 | https://drive.usercontent.google.com/download?id=1t6Hn-nc2sDeGCihXR9JvQvZgYG2YpFb3&export=download&confirm=t

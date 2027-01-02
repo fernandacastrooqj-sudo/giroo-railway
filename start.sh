@@ -297,84 +297,100 @@ LOGOEOF
   rm -f "$tmp"
   return 0
 }
-MAGIC_OK=0
-prep_catbox "https://files.catbox.moe/wkoe4f.mp4" magic-mess-academy.mp4 "Magic Mess Academy"
-if [ -s /app/magic-mess-academy.mp4 ]; then MAGIC_OK=1; fi
-MAGIC2_OK=0
-prep_catbox "https://files.catbox.moe/g96p33.mp4" magic-mess-academy-ep2.mp4 "Magic Mess Academy Episodio 2"
-if [ -s /app/magic-mess-academy-ep2.mp4 ]; then MAGIC2_OK=1; fi
-KURO_OK=0
-prep_catbox "https://files.catbox.moe/qcq94h.mp4" kurogane.mp4 "黒鉄：最後の契約"
-if [ -s /app/kurogane.mp4 ]; then KURO_OK=1; fi
-KURO2_OK=0
-prep_catbox "https://files.catbox.moe/qe6s9p.mp4" kurogane-ep2.mp4 "黒鉄：最後の契約 - Episódio 2"
-if [ -s /app/kurogane-ep2.mp4 ]; then KURO2_OK=1; fi
-KURO3_OK=0
-prep_catbox "https://files.catbox.moe/9l8he3.mp4" kurogane-ep3.mp4 "黒鉄：最後の契約 - Episódio 3"
-if [ -s /app/kurogane-ep3.mp4 ]; then KURO3_OK=1; fi
-ARMADILHA_OK=0
-prep_catbox "https://drive.usercontent.google.com/download?id=1t6Hn-nc2sDeGCihXR9JvQvZgYG2YpFb3&export=download&confirm=t" armadilha-desejo-t1e1.mp4 "Uma Armadilha Chamada Desejo - T1 E1"
-if [ -s /app/armadilha-desejo-t1e1.mp4 ]; then ARMADILHA_OK=1; fi
-
+# --- Grade facil: nome e link vem do grade.txt (editar no GitHub) ---
+# Uma linha por bloco:  Nome no EPG | link do video
+# Trocar so o nome nao baixa o video de novo: o arquivo interno
+# depende do link, nao do nome. Os 6 blocos atuais mantem os
+# nomes de arquivo antigos p/ aproveitar o cache em /data.
+arquivo_do_bloco(){
+  case "$1" in
+    "https://files.catbox.moe/wkoe4f.mp4") echo "magic-mess-academy.mp4" ;;
+    "https://files.catbox.moe/g96p33.mp4") echo "magic-mess-academy-ep2.mp4" ;;
+    "https://files.catbox.moe/qcq94h.mp4") echo "kurogane.mp4" ;;
+    "https://files.catbox.moe/qe6s9p.mp4") echo "kurogane-ep2.mp4" ;;
+    "https://files.catbox.moe/9l8he3.mp4") echo "kurogane-ep3.mp4" ;;
+    "https://drive.usercontent.google.com/download?id=1t6Hn-nc2sDeGCihXR9JvQvZgYG2YpFb3&export=download&confirm=t") echo "armadilha-desejo-t1e1.mp4" ;;
+    *) echo "bloco-$(printf '%s' "$1" | sha256sum | cut -c1-12).mp4" ;;
+  esac
+}
+aparar(){
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
 dur(){
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1
 }
-DUR_MAGIC=0
-if [ "$MAGIC_OK" = "1" ]; then DUR_MAGIC=$(dur /app/magic-mess-academy.mp4); fi
-DUR_MAGIC2=0
-if [ "$MAGIC2_OK" = "1" ]; then DUR_MAGIC2=$(dur /app/magic-mess-academy-ep2.mp4); fi
-DUR_KURO=0
-if [ "$KURO_OK" = "1" ]; then DUR_KURO=$(dur /app/kurogane.mp4); fi
-DUR_KURO2=0
-if [ "$KURO2_OK" = "1" ]; then DUR_KURO2=$(dur /app/kurogane-ep2.mp4); fi
-DUR_KURO3=0
-if [ "$KURO3_OK" = "1" ]; then DUR_KURO3=$(dur /app/kurogane-ep3.mp4); fi
-DUR_ARMADILHA=0
-if [ "$ARMADILHA_OK" = "1" ]; then DUR_ARMADILHA=$(dur /app/armadilha-desejo-t1e1.mp4); fi
-echo "grade: magic_ok=${MAGIC_OK} magic=${DUR_MAGIC}s magic2_ok=${MAGIC2_OK} magic2=${DUR_MAGIC2}s kuro_ok=${KURO_OK} kuro=${DUR_KURO}s kuro2_ok=${KURO2_OK} kuro2=${DUR_KURO2}s kuro3_ok=${KURO3_OK} kuro3=${DUR_KURO3}s armadilha_ok=${ARMADILHA_OK} armadilha=${DUR_ARMADILHA}s"
+
+GRADE_TXT="${GRADE_TXT:-/app/grade.txt}"
+# Se o grade.txt nao vier junto (publicacao incompleta), usa a
+# grade atual embutida p/ o canal nao ficar sem nada.
+if [ ! -s "$GRADE_TXT" ]; then
+  echo "AVISO: grade.txt nao encontrado, usando grade embutida"
+  GRADE_TXT=/app/grade-embutida.txt
+  cat > "$GRADE_TXT" <<'GRADEEOF'
+Magic Mess Academy - Episodio 1 | https://files.catbox.moe/wkoe4f.mp4
+Magic Mess Academy - Episodio 2 | https://files.catbox.moe/g96p33.mp4
+黒鉄：最後の契約 | https://files.catbox.moe/qcq94h.mp4
+黒鉄：最後の契約 - Episódio 2 | https://files.catbox.moe/qe6s9p.mp4
+黒鉄：最後の契約 - Episódio 3 | https://files.catbox.moe/9l8he3.mp4
+Uma Armadilha Chamada Desejo - T1 E1 | https://drive.usercontent.google.com/download?id=1t6Hn-nc2sDeGCihXR9JvQvZgYG2YpFb3&export=download&confirm=t
+GRADEEOF
+fi
+
+NOMES=(); ARQUIVOS=(); DURACOES=()
+while IFS= read -r linha || [ -n "$linha" ]; do
+  linha="${linha%$'\r'}"
+  linha_aparada="$(aparar "$linha")"
+  case "$linha_aparada" in ""|'#'*) continue ;; esac
+  case "$linha" in
+    *'|'*) ;;
+    *) echo "AVISO: linha da grade sem | , ignorando: $linha"; continue ;;
+  esac
+  nome="$(aparar "${linha%|*}")"
+  url="$(aparar "${linha##*|}")"
+  case "$url" in
+    http://*|https://*) ;;
+    *) echo "AVISO: link invalido na grade p/ '$nome', ignorando"; continue ;;
+  esac
+  if [ -z "$nome" ]; then nome="Giroo"; fi
+  out="$(arquivo_do_bloco "$url")"
+  prep_catbox "$url" "$out" "$nome"
+  if [ -s "/app/$out" ]; then
+    NOMES+=("$nome")
+    ARQUIVOS+=("$out")
+    DURACOES+=("$(dur "/app/$out")")
+  else
+    echo "AVISO: bloco '$nome' nao entrou (download/conversao falhou)"
+  fi
+done < "$GRADE_TXT"
+
+echo "grade: ${#ARQUIVOS[@]} bloco(s) no ar"
+for i in "${!ARQUIVOS[@]}"; do
+  echo "grade: $((i+1)). ${NOMES[$i]} (${DURACOES[$i]}s)"
+done
 
 # sem nenhum bloco nao ha grade: sai p/ Railway reiniciar e tentar de novo
-if [ "$MAGIC_OK" != "1" ] && [ "$MAGIC2_OK" != "1" ] && [ "$KURO_OK" != "1" ] && [ "$KURO2_OK" != "1" ] && [ "$KURO3_OK" != "1" ] && [ "$ARMADILHA_OK" != "1" ]; then
+if [ "${#ARQUIVOS[@]}" -eq 0 ]; then
   echo "ERRO: nenhum bloco baixou, reiniciando para tentar de novo"
   exit 1
 fi
 
-{
-  if [ "$MAGIC_OK" = "1" ]; then
-    echo "file '/app/magic-mess-academy.mp4'"
-  fi
-  if [ "$MAGIC2_OK" = "1" ]; then
-    echo "file '/app/magic-mess-academy-ep2.mp4'"
-  fi
-  if [ "$KURO_OK" = "1" ]; then
-    echo "file '/app/kurogane.mp4'"
-  fi
-  if [ "$KURO2_OK" = "1" ]; then
-    echo "file '/app/kurogane-ep2.mp4'"
-  fi
-  if [ "$KURO3_OK" = "1" ]; then
-    echo "file '/app/kurogane-ep3.mp4'"
-  fi
-  if [ "$ARMADILHA_OK" = "1" ]; then
-    echo "file '/app/armadilha-desejo-t1e1.mp4'"
-  fi
-} > /app/playlist.txt
+: > /app/playlist.txt
+: > /app/grade-epg.tsv
+for i in "${!ARQUIVOS[@]}"; do
+  echo "file '/app/${ARQUIVOS[$i]}'" >> /app/playlist.txt
+  printf '%s\t%s\n' "${NOMES[$i]//$'\t'/ }" "${DURACOES[$i]}" >> /app/grade-epg.tsv
+done
 
-MAGIC_OK=$MAGIC_OK MAGIC2_OK=$MAGIC2_OK KURO_OK=$KURO_OK KURO2_OK=$KURO2_OK KURO3_OK=$KURO3_OK ARMADILHA_OK=$ARMADILHA_OK DUR_MAGIC=$DUR_MAGIC DUR_MAGIC2=$DUR_MAGIC2 DUR_KURO=$DUR_KURO DUR_KURO2=$DUR_KURO2 DUR_KURO3=$DUR_KURO3 DUR_ARMADILHA=$DUR_ARMADILHA python3 - <<'PYEOF2'
-import datetime, os
+python3 - <<'PYEOF2'
+import datetime
+from xml.sax.saxutils import escape
 grade=[]
-if os.environ.get("MAGIC_OK")=="1":
-    grade.append(("Magic Mess Academy - Episodio 1", int(os.environ["DUR_MAGIC"])))
-if os.environ.get("MAGIC2_OK")=="1":
-    grade.append(("Magic Mess Academy - Episodio 2", int(os.environ["DUR_MAGIC2"])))
-if os.environ.get("KURO_OK")=="1":
-    grade.append(("黒鉄：最後の契約", int(os.environ["DUR_KURO"])))
-if os.environ.get("KURO2_OK")=="1":
-    grade.append(("黒鉄：最後の契約 - Episódio 2", int(os.environ["DUR_KURO2"])))
-if os.environ.get("KURO3_OK")=="1":
-    grade.append(("黒鉄：最後の契約 - Episódio 3", int(os.environ["DUR_KURO3"])))
-if os.environ.get("ARMADILHA_OK")=="1":
-    grade.append(("Uma Armadilha Chamada Desejo - T1 E1", int(os.environ["DUR_ARMADILHA"])))
+for linha in open('/app/grade-epg.tsv', encoding='utf-8'):
+    nome, dur = linha.rstrip('\n').rsplit('\t', 1)
+    grade.append((nome, int(dur)))
 inicio=datetime.datetime.now(datetime.timezone.utc)
 def fmt(t): return t.strftime("%Y%m%d%H%M%S +0000")
 linhas=['<?xml version="1.0" encoding="UTF-8"?>','<tv>','<channel id="giroo"><display-name>Giroo</display-name></channel>']
@@ -383,9 +399,9 @@ fim=inicio+datetime.timedelta(days=7)
 while t<fim:
     for nome,dur in grade:
         ini=t; t=t+datetime.timedelta(seconds=dur)
-        linhas.append(f'<programme start="{fmt(ini)}" stop="{fmt(t)}" channel="giroo"><title lang="pt">{nome}</title></programme>')
+        linhas.append(f'<programme start="{fmt(ini)}" stop="{fmt(t)}" channel="giroo"><title lang="pt">{escape(nome)}</title></programme>')
 linhas.append('</tv>')
-open('/app/hls/epg.xml','w').write("\n".join(linhas))
+open('/app/hls/epg.xml','w',encoding='utf-8').write("\n".join(linhas))
 PYEOF2
 ffmpeg -re -stream_loop -1 -f concat -safe 0 -i /app/playlist.txt -c copy -f hls -hls_time 4 -hls_list_size 6 -hls_flags delete_segments -hls_segment_filename /app/hls/stream%d.ts /app/hls/stream.m3u8 &
 printf '#EXTM3U x-tvg-url="https://giroo-railway-production.up.railway.app/epg.xml"\n#EXTINF:-1 tvg-id="giroo" tvg-name="Giroo",Giroo\nhttps://giroo-railway-production.up.railway.app/stream.m3u8\n' > /app/hls/lista.m3u
